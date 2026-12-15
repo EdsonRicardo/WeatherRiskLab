@@ -4,7 +4,7 @@
 | --- | --- |
 | 0 | Bootstrap the repository, documentation, FastAPI health endpoint, React shell, and local tooling. |
 | 1 | Domain model and deterministic daily payout calculation with explicit calendar-year coverage state. |
-| 2 | Historical weather data integration. |
+| 2 | Open-Meteo ERA5 integration, UTC hourly precipitation validation, and local civil-day aggregation. |
 | 3 | Backtesting and historical risk metrics. |
 | 4 | REST API for the backtesting use case. |
 | 5 | React frontend for the backtesting workflow. |

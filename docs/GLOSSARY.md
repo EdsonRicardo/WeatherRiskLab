@@ -6,6 +6,9 @@
 | Trigger | Condition that qualifies a daily observation for a payout. |
 | Binary payout | A fixed gross payout when a trigger is met and zero otherwise. |
 | Local civil date | Calendar date at the insured location after any timestamp has been normalized to its timezone. |
+| Hour-ending accumulation | Precipitation total for the hour ending at the stated UTC timestamp. |
+| ERA5 reanalysis | A gridded reconstruction of historical atmospheric conditions that combines observations and a weather model. |
+| Provider grid coordinates | Coordinates returned by the weather provider for the grid cell used to generate the series. |
 | Annual coverage state | Local calendar year and the amount already paid for the policy in that year, supplied by the caller. |
 | Remaining annual coverage | Annual coverage limit minus the amount already paid for the policy in that year. |
 | Daily gross payout | Contractual payout for a single observation before applying the remaining annual coverage. |

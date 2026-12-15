@@ -9,13 +9,14 @@ description = "Educational weather risk analysis and parametric insurance backte
 requires-python = ">=3.13.17,<3.14"
 dependencies = [
     "fastapi>=0.135,<0.136",
+    "httpx>=0.28,<0.29",
     "pydantic>=2.12,<3",
+    "tzdata>=2025.2",
     "uvicorn>=0.41,<0.42",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "httpx>=0.28,<0.29",
     "pytest>=9,<10",
     "ruff>=0.15,<0.16",
 ]

@@ -42,6 +42,12 @@ npm.cmd --prefix frontend run typecheck
 npm.cmd --prefix frontend run build
 ```
 
+If Windows denies access to the default Pytest temporary directory, run the suite with a dedicated temporary directory under the project root.
+
+```powershell
+& .\.venv\Scripts\python.exe -m pytest --basetemp=".pytest_tmp"
+```
+
 With both services running, verify the health response and the frontend HTTP status.
 
 ```powershell
@@ -50,5 +56,17 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/health
 ```
 
 See the [architecture](docs/ARCHITECTURE.md), [requirements](docs/REQUIREMENTS.md), [business rules](docs/BUSINESS_RULES.md), [roadmap](docs/ROADMAP.md), and [glossary](docs/GLOSSARY.md).
+
+## Historical weather data
+
+The Python application can retrieve a complete daily precipitation series from the Open-Meteo Historical Weather API. The adapter uses ERA5 hourly precipitation in UTC and aggregates it into local civil days. Install the project dependencies to make the IANA timezone database available on Windows.
+
+Run the optional London smoke test from the project root. It contacts Open-Meteo and prints the actual observation counts, total precipitation, and source metadata.
+
+```powershell
+& .\.venv\Scripts\python.exe .\scripts\smoke_open_meteo.py
+```
+
+The regular Pytest suite uses synthetic responses and makes no external requests. The smoke test requires network access to `archive-api.open-meteo.com`. See the [weather ingestion ADR](docs/adr/0002-local-civil-day-weather-history.md) for source attribution and integration details.
 
 See the [Sprint 0 validation report](docs/SPRINT_0_VALIDATION.md) for manual and automated results and the sandbox restrictions encountered during bootstrap.
