@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "weather-risk-lab"
+version = "0.1.0"
+description = "Educational weather risk analysis and parametric insurance backtesting"
+requires-python = ">=3.13.17,<3.14"
+dependencies = [
+    "fastapi>=0.135,<0.136",
+    "pydantic>=2.12,<3",
+    "uvicorn>=0.41,<0.42",
+]
+
+[project.optional-dependencies]
+dev = [
+    "httpx>=0.28,<0.29",
+    "pytest>=9,<10",
+    "ruff>=0.15,<0.16",
+]
+
+[tool.setuptools.packages.find]
+where = ["backend/src"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+
+[tool.ruff]
+target-version = "py313"
+src = ["backend/src", "backend/tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["weather_risk_lab"]

@@ -1,0 +1,16 @@
+# Roadmap
+
+| Sprint | Scope |
+| --- | --- |
+| 0 | Bootstrap the repository, documentation, FastAPI health endpoint, React shell, and local tooling. |
+| 1 | Domain model and deterministic calculation engine. |
+| 2 | Historical weather data integration. |
+| 3 | Backtesting and historical risk metrics. |
+| 4 | REST API for the backtesting use case. |
+| 5 | React frontend for the backtesting workflow. |
+| 6 | End-to-end integration. |
+| 7 | Persistence and caching. |
+
+Start each sprint after the project owner approves it. Introduce Pandas, NumPy, ECharts, SQLite, SQLAlchemy, Alembic, and MapLibre GL JS when their corresponding features need them.
+
+Potential future work includes additional weather variables, linear and tiered payouts, geospatial analysis, insurance pricing, machine learning, and AI agents.
