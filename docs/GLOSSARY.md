@@ -21,4 +21,7 @@
 | Historical burn rate | Historical expected annual loss divided by the annual coverage limit. |
 | Annual trigger probability | Share of complete historical years with one or more triggered days. |
 | Maximum annual payout | Highest annual capped payout among complete historical years. |
+| Positive payment day | Local date whose payable amount is greater than zero after application of the coverage limit. |
+| Annual coverage exhaustion frequency | Share of analyzed years whose actual payout equals the annual coverage limit. |
+| Empirical return period | Analyzed years divided by the number of years with at least one trigger, expressed in years. |
 | Backtesting | Applying policy rules to historical observations to calculate hypothetical payouts. |

@@ -4,9 +4,10 @@
 
 - Retrieve hourly ERA5 precipitation from the Open-Meteo Historical Weather API and aggregate it into complete local civil days. Preserve the requested location and record the source and aggregation metadata. Reject incomplete or inconsistent series.
 - Configure an Excess Rainfall Insurance policy and calculate its daily trigger outcome, gross payout, and payable amount from a valid observation and caller-supplied annual coverage state.
-- Backtest the policy using the [business rules](BUSINESS_RULES.md).
-- Report annual triggered days, gross payout, and capped payout, plus historical expected annual loss, historical burn rate, annual trigger probability, and maximum annual payout.
-- Identify missing observations and the years excluded from historical estimates. Label synthetic data wherever it is used.
+- Backtest the policy for complete calendar years using the [business rules](BUSINESS_RULES.md). Support preloaded observations and history retrieved through the weather provider port.
+- Report annual observed days, triggered days, positive payment days, gross and actual payouts, and whether coverage was exhausted.
+- Report historical totals, expected annual loss, burn rate, annual trigger probability, maximum annual payout, coverage exhaustion count and frequency, and empirical return period.
+- Reject incomplete or inconsistent daily series. Label synthetic data wherever it is used.
 - Expose the calculations through a REST API and an English-language web interface as scheduled in the [roadmap](ROADMAP.md).
 
 ## Engineering

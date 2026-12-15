@@ -45,7 +45,7 @@ npm.cmd --prefix frontend run build
 If Windows denies access to the default Pytest temporary directory, run the suite with a dedicated temporary directory under the project root.
 
 ```powershell
-& .\.venv\Scripts\python.exe -m pytest --basetemp=".pytest_tmp"
+& .\.venv\Scripts\python.exe -m pytest -W always -ra --basetemp=".pytest_tmp"
 ```
 
 With both services running, verify the health response and the frontend HTTP status.
@@ -68,5 +68,15 @@ Run the optional London smoke test from the project root. It contacts Open-Meteo
 ```
 
 The regular Pytest suite uses synthetic responses and makes no external requests. The smoke test requires network access to `archive-api.open-meteo.com`. See the [weather ingestion ADR](docs/adr/0002-local-civil-day-weather-history.md) for source attribution and integration details.
+
+## Historical backtesting
+
+The Python engine evaluates consecutive complete calendar years and produces annual payouts and empirical historical risk metrics. See the [backtesting ADR](docs/adr/0003-complete-year-backtesting.md).
+
+Run the optional London backtest from the project root to fetch real ERA5 observations and print annual results, historical metrics, source metadata, and timings. This command accesses the Open-Meteo API.
+
+```powershell
+& .\.venv\Scripts\python.exe .\scripts\smoke_backtest.py
+```
 
 See the [Sprint 0 validation report](docs/SPRINT_0_VALIDATION.md) for manual and automated results and the sandbox restrictions encountered during bootstrap.

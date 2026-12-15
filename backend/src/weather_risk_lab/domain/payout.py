@@ -11,6 +11,7 @@ from decimal import (
     InvalidOperation,
 )
 
+from ._decimal import without_trailing_zeros
 from .policy import InsurancePolicy, Money
 from .weather import WeatherObservation
 
@@ -56,16 +57,6 @@ class DailyPayout:
             raise ValueError("Gross amount must be positive exactly when triggered.")
 
 
-def _without_trailing_zeros(amount: Decimal) -> Decimal:
-    sign, digits, exponent = amount.as_tuple()
-    end = len(digits)
-    while end > 1 and not digits[end - 1]:
-        end -= 1
-    if end == len(digits):
-        return amount
-    return Decimal((sign, digits[:end], exponent + len(digits) - end))
-
-
 def _cap_payout(gross: Decimal, limit: Decimal, paid: Decimal) -> Decimal:
     if not gross or paid == limit:
         return Decimal(0)
@@ -73,7 +64,7 @@ def _cap_payout(gross: Decimal, limit: Decimal, paid: Decimal) -> Decimal:
         return min(gross, limit)
 
     # A lower bound can prove that the full gross payout fits.
-    gross_digits = len(_without_trailing_zeros(gross).as_tuple().digits)
+    gross_digits = len(without_trailing_zeros(gross).as_tuple().digits)
     context = Context(
         prec=max(28, gross_digits),
         rounding=ROUND_DOWN,
@@ -90,8 +81,8 @@ def _cap_payout(gross: Decimal, limit: Decimal, paid: Decimal) -> Decimal:
         return lower_bound
 
     # The lower bound did not settle the cap, so compute the exact remainder.
-    limit = _without_trailing_zeros(limit)
-    paid = _without_trailing_zeros(paid)
+    limit = without_trailing_zeros(limit)
+    paid = without_trailing_zeros(paid)
     exponent = min(limit.as_tuple().exponent, paid.as_tuple().exponent)
     precision = max(limit.adjusted(), MIN_EMIN) - exponent + 1
     if precision > MAX_PREC:
