@@ -10,7 +10,9 @@
 - Reject incomplete or inconsistent daily series. Label synthetic data wherever it is used.
 - Expose process health, location search, daily weather history, and historical backtests through the versioned REST API. Include weather provenance in weather-backed responses.
 - Enforce the [REST API contract](REST_API.md), including input limits, GBP v1 amounts, decimal-string output, and stable error codes.
-- Expose results through an English-language web interface as scheduled in the [roadmap](ROADMAP.md).
+- Let users select a location, configure a policy, and submit a historical backtest in an English-language dashboard.
+- Display the effective policy, historical risk metrics, annual results, and provenance. Use the daily weather history from the same backtest execution for the precipitation chart.
+- Supply the exact London demonstration policy as a user-initiated preset and distinguish a previous run from edits to the current draft.
 
 ## Engineering
 

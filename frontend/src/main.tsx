@@ -1,4 +1,3 @@
-import CssBaseline from "@mui/material/CssBaseline";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
@@ -11,7 +10,6 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <CssBaseline />
     <App />
   </StrictMode>,
 );

@@ -1,6 +1,6 @@
 # Weather Risk Lab
 
-An independent educational project for weather risk analysis and parametric insurance backtesting. The application provides a FastAPI health endpoint and a React landing page. The Python domain also provides a deterministic daily payout calculation for Excess Rainfall Insurance. See the [business rules](docs/BUSINESS_RULES.md) for its contract.
+An independent educational project for weather risk analysis and parametric insurance backtesting. The application provides a React risk analytics dashboard backed by the FastAPI REST API. The Python domain also provides a deterministic daily payout calculation for Excess Rainfall Insurance. See the [business rules](docs/BUSINESS_RULES.md) for its contract.
 
 ## Local prerequisites
 
@@ -20,7 +20,13 @@ The Python dependency ranges are defined in `pyproject.toml`. Pass `--include=de
 .\scripts\start.ps1
 ```
 
-Press Ctrl+C to stop the services. To run them separately, use `scripts/start-backend.ps1` and `scripts/start-frontend.ps1`.
+Press Ctrl+C to stop the services. To run them separately, use `scripts/start-backend.ps1` and `scripts/start-frontend.ps1`, or start the existing backend and frontend run configurations in IntelliJ.
+
+The dashboard's public API origin defaults to `http://127.0.0.1:8000`. To override it for a local frontend run, set `VITE_API_BASE_URL` in the PowerShell session before startup or in `frontend/.env.local`. Keep the URL free of credentials. The local frontend runs at `http://127.0.0.1:5173`.
+
+Open the dashboard, select **Load London preset**, and then select **Run backtest** to retrieve the canonical 2000?2024 reference run. The preset sets the documented coordinates, timezone, threshold, payout, and limit locally. Loading it sends no geocoding or backtest request. For other locations, type a name and select a result. Historical metrics and charts appear once the API returns a complete result.
+
+See [ADR 0005](docs/adr/0005-dashboard-weather-projection.md) for the dashboard architecture, precision, and cancellation behavior.
 
 | Service | URL |
 | --- | --- |

@@ -7,7 +7,7 @@
 | 2 | Open-Meteo ERA5 integration, UTC hourly precipitation validation, and local civil-day aggregation. |
 | 3 | Backtesting Engine. |
 | 4 | [REST API](REST_API.md) for health, location search, weather history, and backtesting. |
-| 5 | Risk Analytics Dashboard. |
+| 5 | Risk Analytics Dashboard with policy configuration, annual results, weather charts, and provenance. |
 | 6 | End-to-end integration. |
 | 7 | Persistence and caching. |
 

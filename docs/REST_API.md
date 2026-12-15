@@ -13,7 +13,7 @@ Open Swagger UI at `http://127.0.0.1:8000/docs`. The OpenAPI document is availab
 | `GET /health` | None | `{"status":"ok"}` |
 | `GET /locations/search` | `q`, optional `limit` and `country_code` | Provider name and ordered location matches. A successful search without matches returns `{"provider":"open-meteo","results":[]}`. |
 | `GET /weather/history` | `name`, `latitude`, `longitude`, `timezone`, `start_date`, `end_date`, optional `variable` | Requested query, unit, ordered daily observations, and provenance. |
-| `POST /backtests` | Policy configuration in JSON | Effective policy, annual results, historical metrics, and provenance. |
+| `POST /backtests` | Policy configuration in JSON and optional boolean query parameter `include_weather_history` | Effective policy, annual results, historical metrics, and provenance. The daily weather projection is included when requested. |
 
 The health route checks the API process. Location results supply a nested `location` with a name, WGS84 coordinates and an IANA timezone. A provider identifier is separate from the location. Country, country code and administration levels 1 through 4 are present as strings or null. The lookup requests English names where the provider has a translation.
 
@@ -70,6 +70,21 @@ The following excerpt illustrates a synthetic result with three triggered days. 
 ```
 
 Both weather-backed responses include provenance with the aggregation method, contributing hourly count, timezone database version when available, and source records per UTC chunk. Each source records the requested and explicitly confirmed model separately. Its grid coordinates can differ from the requested location. `value` in a weather observation is a numeric daily precipitation total in millimeters for the indicated civil date.
+
+## Daily weather projection
+
+Send `POST /api/v1/backtests?include_weather_history=true` with the same policy body to receive an additional `weather_history` object. It contains the unit `mm` and an ordered `observations` array whose items contain a civil ISO `date` and numeric `value`. This excerpt illustrates the shape with synthetic data.
+
+```json
+{
+  "weather_history": {
+    "unit": "mm",
+    "observations": [{"date": "2024-02-29", "value": 8.2}]
+  }
+}
+```
+
+The projection comes from the exact weather history used in that execution. The provider is invoked once for the backtest. Omit the parameter or pass `false` for the summary response without the `weather_history` property. The existing nullable source and metric fields are preserved in both forms. A synthetic 25-year contract sample with 9,132 daily points measured 8,478 bytes for the summary and 328,147 bytes with the projection before compression. The size of a real response depends on its values and source metadata.
 
 ## JSON and validation
 

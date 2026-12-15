@@ -24,7 +24,7 @@ from .common import (
     WeatherVariableName,
     decimal_text,
 )
-from .weather import WeatherProvenanceResponse
+from .weather import WeatherObservationResponse, WeatherProvenanceResponse
 
 LONDON_REQUEST = {
     "location": {
@@ -236,4 +236,37 @@ class BacktestResponse(BaseModel):
             ],
             metrics=HistoricalRiskMetricsResponse.from_metrics(run.result.metrics),
             provenance=WeatherProvenanceResponse.from_history(run.history),
+        )
+
+
+class BacktestParams(RequestModel):
+    include_weather_history: Annotated[
+        bool,
+        Field(description="Include the daily precipitation used in this backtest."),
+    ] = False
+
+
+class BacktestWeatherHistoryResponse(BaseModel):
+    unit: Literal["mm"]
+    observations: list[WeatherObservationResponse]
+
+
+class BacktestWithWeatherHistoryResponse(BacktestResponse):
+    weather_history: BacktestWeatherHistoryResponse
+
+    @classmethod
+    def from_run(cls, run: BacktestRun) -> "BacktestWithWeatherHistoryResponse":
+        summary = BacktestResponse.from_run(run)
+        return cls(
+            policy=summary.policy,
+            annual_results=summary.annual_results,
+            metrics=summary.metrics,
+            provenance=summary.provenance,
+            weather_history=BacktestWeatherHistoryResponse(
+                unit=run.history.query.variable.unit,
+                observations=[
+                    WeatherObservationResponse(date=item.date, value=item.value)
+                    for item in run.history.observations
+                ],
+            ),
         )

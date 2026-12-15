@@ -1,16 +1,24 @@
-import Container from "@mui/material/Container";
-import Typography from "@mui/material/Typography";
+import { useMemo, useState } from "react";
+import CssBaseline from "@mui/material/CssBaseline";
+import { ThemeProvider } from "@mui/material/styles";
+
+import DashboardPage from "./dashboard/DashboardPage";
+import { dashboardTheme, readThemeMode, storeThemeMode } from "./theme";
 
 export default function App() {
+  const [mode, setMode] = useState(readThemeMode);
+  const theme = useMemo(() => dashboardTheme(mode), [mode]);
+
+  function toggleTheme() {
+    const next = mode === "dark" ? "light" : "dark";
+    setMode(next);
+    storeThemeMode(next);
+  }
+
   return (
-    <Container component="main" maxWidth="md" sx={{ py: { xs: 6, sm: 10 } }}>
-      <Typography component="h1" variant="h3" gutterBottom>
-        Weather Risk Lab
-      </Typography>
-      <Typography color="text.secondary">
-        An educational platform for weather risk analysis and parametric
-        insurance backtesting.
-      </Typography>
-    </Container>
+    <ThemeProvider theme={theme}>
+      <CssBaseline enableColorScheme />
+      <DashboardPage mode={mode} onToggleTheme={toggleTheme} />
+    </ThemeProvider>
   );
 }

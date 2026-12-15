@@ -541,3 +541,112 @@ def test_real_weather_adapter_maps_incomplete_upstream_to_502() -> None:
         assert_error(response, 502, "upstream_invalid_data")
 
     asyncio.run(scenario())
+
+
+def test_optional_daily_weather_projection_preserves_backtest_contract(
+    weather_provider,
+) -> None:
+    policy = {
+        **LONDON_REQUEST,
+        "coverage_start": "2021-01-01",
+        "coverage_end": "2021-12-31",
+    }
+    default = call("POST", BACKTESTS, weather_provider=weather_provider, json=policy)
+    explicit_false = call(
+        "POST",
+        BACKTESTS,
+        weather_provider=weather_provider,
+        json=policy,
+        params={"include_weather_history": "false"},
+    )
+    projected = call(
+        "POST",
+        BACKTESTS,
+        weather_provider=weather_provider,
+        json=policy,
+        params={"include_weather_history": "true"},
+    )
+
+    assert (
+        default.status_code
+        == explicit_false.status_code
+        == projected.status_code
+        == 200
+    )
+    assert len(weather_provider.queries) == 3
+    assert default.content == explicit_false.content
+    assert "weather_history" not in default.json()
+    payload = projected.json()
+    history = payload.pop("weather_history")
+    assert payload == default.json()
+    assert payload["metrics"]["empirical_return_period"] is None
+    assert payload["provenance"]["sources"][0]["confirmed_model"] is None
+    assert payload["policy"]["trigger"]["unit"] == "mm"
+    assert history == {
+        "unit": "mm",
+        "observations": [
+            {
+                "date": (date(2021, 1, 1) + timedelta(days=index)).isoformat(),
+                "value": 20.0,
+            }
+            for index in range(365)
+        ],
+    }
+
+
+def test_projected_london_period_uses_one_provider_call(weather_provider) -> None:
+    projected = call(
+        "POST",
+        BACKTESTS,
+        weather_provider=weather_provider,
+        json=LONDON_REQUEST,
+        params={"include_weather_history": "true"},
+    )
+
+    assert projected.status_code == 200
+    assert len(weather_provider.queries) == 1
+    history = projected.json()["weather_history"]
+    assert history["unit"] == "mm"
+    assert [point["date"] for point in history["observations"]] == [
+        (date(2000, 1, 1) + timedelta(days=index)).isoformat() for index in range(9132)
+    ]
+    assert history["observations"][0]["value"] == 20.0
+    assert history["observations"][-1]["value"] == 20.0
+    assert len(projected.content) < 600_000
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"unknown": "true"},
+        {"include_weather_history": "invalid"},
+        [("include_weather_history", "true"), ("include_weather_history", "false")],
+    ],
+)
+def test_invalid_projection_parameter_stops_before_provider(
+    weather_provider, params
+) -> None:
+    response = call(
+        "POST",
+        BACKTESTS,
+        weather_provider=weather_provider,
+        json=LONDON_REQUEST,
+        params=params,
+    )
+    assert response.status_code in {400, 422}
+    assert not weather_provider.queries
+
+
+def test_openapi_documents_the_optional_weather_projection() -> None:
+    schema = call("GET", "/openapi.json").json()
+    operation = schema["paths"][BACKTESTS]["post"]
+    (parameter,) = operation["parameters"]
+    assert parameter["name"] == "include_weather_history"
+    assert parameter["schema"]["default"] is False
+    models = operation["responses"]["200"]["content"]["application/json"]["schema"][
+        "anyOf"
+    ]
+    assert {model["$ref"].split("/")[-1] for model in models} == {
+        "BacktestResponse",
+        "BacktestWithWeatherHistoryResponse",
+    }
