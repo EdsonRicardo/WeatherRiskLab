@@ -4,7 +4,12 @@
 | --- | --- |
 | Parametric insurance | Coverage with payouts determined by a predefined measured parameter and trigger. |
 | Trigger | Condition that qualifies a daily observation for a payout. |
-| Binary payout | A fixed amount owed when a trigger is met and zero otherwise. |
+| Binary payout | A fixed gross payout when a trigger is met and zero otherwise. |
+| Local civil date | Calendar date at the insured location after any timestamp has been normalized to its timezone. |
+| Annual coverage state | Local calendar year and the amount already paid for the policy in that year, supplied by the caller. |
+| Remaining annual coverage | Annual coverage limit minus the amount already paid for the policy in that year. |
+| Daily gross payout | Contractual payout for a single observation before applying the remaining annual coverage. |
+| Daily payable amount | Amount payable for a single observation after applying the remaining annual coverage. |
 | Annual gross payout | Sum of triggered daily payouts in the calendar year before applying the coverage limit. |
 | Annual coverage limit | Maximum amount payable under the policy in one calendar year. |
 | Annual capped payout | Annual gross payout after applying the coverage limit. |

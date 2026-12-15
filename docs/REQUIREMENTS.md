@@ -3,7 +3,8 @@
 ## Product
 
 - Retrieve real historical daily precipitation from the Open-Meteo Historical Weather API.
-- Configure and backtest the Excess Rainfall Insurance policy using the [business rules](BUSINESS_RULES.md).
+- Configure an Excess Rainfall Insurance policy and calculate its daily trigger outcome, gross payout, and payable amount from a valid observation and caller-supplied annual coverage state.
+- Backtest the policy using the [business rules](BUSINESS_RULES.md).
 - Report annual triggered days, gross payout, and capped payout, plus historical expected annual loss, historical burn rate, annual trigger probability, and maximum annual payout.
 - Identify missing observations and the years excluded from historical estimates. Label synthetic data wherever it is used.
 - Expose the calculations through a REST API and an English-language web interface as scheduled in the [roadmap](ROADMAP.md).

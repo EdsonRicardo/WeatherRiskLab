@@ -1,6 +1,6 @@
 # Weather Risk Lab
 
-An independent educational project for weather risk analysis and parametric insurance backtesting. Sprint 0 provides a FastAPI health endpoint and a React landing page.
+An independent educational project for weather risk analysis and parametric insurance backtesting. The application provides a FastAPI health endpoint and a React landing page. The Python domain also provides a deterministic daily payout calculation for Excess Rainfall Insurance. See the [business rules](docs/BUSINESS_RULES.md) for its contract.
 
 ## Local prerequisites
 

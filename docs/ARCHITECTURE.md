@@ -11,6 +11,8 @@ Weather Risk Lab uses a Python modular monolith with hexagonal boundaries and a 
 
 The API calls application use cases. The application invokes the domain and owns interfaces for external dependencies as those needs arise. Infrastructure implements those interfaces. The domain depends only on Python's standard library and domain code. The React client communicates with the backend through the HTTP contract.
 
-Sprint 0 establishes the package boundaries and provides a process-level health endpoint at `GET /api/v1/health`. Weather ingestion and domain calculations enter through their dedicated sprints.
+The API provides a process-level health endpoint at `GET /api/v1/health`. The domain exposes the single-observation `calculate_payout(policy, observation, coverage)` function from `weather_risk_lab.domain.payout`. The `weather` module owns observations and triggers, `policy` owns money and coverage configuration, and `payout` owns the annual state and the daily calculation. The domain uses only the Python standard library.
+
+The caller owns accumulation of paid amounts and supplies the annual state for the correct policy. Weather ingestion will validate IANA timezones and normalize timestamps into local dates. It will preserve the requested policy location on the domain observation and keep grid coordinates returned by the provider as separate provider metadata. Backtesting will coordinate date uniqueness, data completeness, and the annual state across observations.
 
 See [ADR 0001](adr/0001-modular-monolith.md).
