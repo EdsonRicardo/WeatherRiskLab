@@ -20,6 +20,7 @@ export class ApiError extends Error {
     readonly status?: number,
     readonly retryAfter?: string,
     readonly details: readonly ApiErrorDetail[] = [],
+    readonly publicMessage?: string,
   ) {
     super(code ?? kind);
     this.name = "ApiError";
@@ -197,6 +198,7 @@ async function request(
         response.status,
         response.headers.get("Retry-After") ?? undefined,
         details,
+        typeof error?.message === "string" ? error.message : undefined,
       );
     }
     try {
@@ -249,6 +251,38 @@ export async function runBacktest(
   return payload;
 }
 
+const validationCodes: Readonly<Partial<Record<number, readonly string[]>>> = {
+  400: ["malformed_json", "ambiguous_query"],
+  413: ["body_too_large"],
+  422: [
+    "validation_error",
+    "unsupported_parameter",
+    "invalid_period",
+    "invalid_backtest_period",
+    "period_too_long",
+    "invalid_timezone",
+    "invalid_weather_period",
+  ],
+};
+
+export function validationFeedback(error: unknown) {
+  if (
+    !(error instanceof ApiError) ||
+    error.kind !== "http" ||
+    error.status === undefined ||
+    error.code === undefined ||
+    !validationCodes[error.status]?.includes(error.code)
+  ) {
+    return null;
+  }
+  const message = error.publicMessage?.trim();
+  if (!message && !error.details.length) return null;
+  return {
+    message: message || "Check the request details below.",
+    details: error.details,
+  };
+}
+
 export function describeError(
   error: unknown,
   operation: "backtest" | "search",
@@ -277,12 +311,15 @@ export function describeError(
   }
   if (error.status === 502)
     return "The data provider could not complete the request. Try again later.";
+  const validation = validationFeedback(error);
+  if (validation) {
+    return [
+      validation.message,
+      ...validation.details.map(({ field, message }) => field + ": " + message),
+    ].join(" ");
+  }
   if (error.status === 422) {
-    return error.details.length
-      ? error.details
-          .map(({ field, message }) => field + ": " + message)
-          .join(" ")
-      : "The API rejected these parameters. Check the location and coverage period.";
+    return "The API rejected these parameters. Check the location and coverage period.";
   }
   return "The API could not complete the request.";
 }

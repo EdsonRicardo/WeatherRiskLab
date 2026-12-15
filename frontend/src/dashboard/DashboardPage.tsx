@@ -86,7 +86,20 @@ export default function DashboardPage({ mode, onToggleTheme }: Props) {
           onCancel={cancel}
         />
         <Stack component="main" spacing={2} sx={{ minWidth: 0 }}>
-          {notice && <Alert severity={notice.severity}>{notice.message}</Alert>}
+          {notice && (
+            <Alert severity={notice.severity}>
+              {notice.message}
+              {notice.details && notice.details.length > 0 && (
+                <Box component="ul" sx={{ my: 0.5, pl: 2 }}>
+                  {notice.details.map(({ field, code, message }) => (
+                    <li key={JSON.stringify([field, code, message])}>
+                      {field}: {message}
+                    </li>
+                  ))}
+                </Box>
+              )}
+            </Alert>
+          )}
           {running && (
             <Typography role="status" variant="body2" color="text.secondary">
               {"Retrieving weather history and running the backtest\u2026"}

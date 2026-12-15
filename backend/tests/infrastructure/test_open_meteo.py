@@ -11,13 +11,15 @@ from types import ModuleType
 import httpx
 import pytest
 
+from weather_risk_lab.api.main import create_app
+from weather_risk_lab.api.schemas.backtests import LONDON_REQUEST
 from weather_risk_lab.application.weather_history import (
     WeatherHistory,
     WeatherHistoryQuery,
     WeatherProviderError,
 )
 from weather_risk_lab.domain.weather import Location
-from weather_risk_lab.infrastructure import open_meteo
+from weather_risk_lab.infrastructure import local_precipitation, open_meteo
 from weather_risk_lab.infrastructure.open_meteo import OpenMeteoWeatherProvider
 
 
@@ -488,3 +490,155 @@ def test_records_iana_version_from_bundled_timezone_database(
     monkeypatch.setattr(zoneinfo, "TZPATH", ())
 
     assert open_meteo._timezone_database_version(timezone) == "2025b"
+
+
+def test_synthetic_fortaleza_transition_conserves_hours_across_chunks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(open_meteo, "CHUNK_DAYS", 1)
+    query = WeatherHistoryQuery(
+        Location("Fortaleza", -3.7172, -38.5433, "America/Fortaleza"),
+        date(2000, 10, 7),
+        date(2000, 10, 9),
+    )
+    special = {
+        "2000-10-07T03:00": 100.0,  # Before the requested period.
+        "2000-10-08T00:00": 2.0,  # First hour label in a new UTC chunk.
+        "2000-10-08T03:00": 4.0,  # Ends when the civil date jumps to 01:00.
+        "2000-10-08T04:00": 8.0,  # First hour of the shortened local day.
+        "2000-10-09T00:00": 16.0,
+        "2000-10-09T02:00": 32.0,  # Ends the shortened local day.
+        "2000-10-09T03:00": 64.0,
+        "2000-10-10T03:00": 100.0,  # After the requested period.
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        data = synthetic_response_data(request)
+        hourly = data["hourly"]
+        hourly["precipitation"] = [special.get(hour, 1.0) for hour in hourly["time"]]
+        return httpx.Response(200, json=data)
+
+    history = fetch(query, handler)
+    assert history.hourly_observation_count == 71
+    assert [item.value for item in history.observations] == [28.0, 76.0, 87.0]
+    assert fsum(item.value for item in history.observations) == 71 + (126 - 6)
+    assert [item.utc_start_date for item in history.sources] == [
+        date(2000, 10, day) for day in range(7, 11)
+    ]
+
+
+@pytest.mark.parametrize("backtest", [False, True])
+def test_api_passes_one_temporal_plan_to_real_adapter(
+    monkeypatch: pytest.MonkeyPatch, backtest: bool
+) -> None:
+    plans = []
+    original = local_precipitation.plan_civil_days
+
+    def count_plan(query, timezone):
+        plan = original(query, timezone)
+        plans.append(plan)
+        return plan
+
+    monkeypatch.setattr(local_precipitation, "plan_civil_days", count_plan)
+    original_aggregate = open_meteo.aggregate_daily_precipitation
+
+    def check_plan(query, plan, amounts):
+        assert query.civil_day_plan is plan is plans[0]
+        return original_aggregate(query, plan, amounts)
+
+    monkeypatch.setattr(open_meteo, "aggregate_daily_precipitation", check_plan)
+    location = dict(
+        name="Fortaleza",
+        latitude=-3.7172,
+        longitude=-38.5433,
+        timezone="America/Fortaleza",
+    )
+
+    async def scenario():
+        app = create_app(
+            client_factory=lambda: httpx.AsyncClient(
+                transport=httpx.MockTransport(
+                    lambda request: httpx.Response(
+                        200, json=synthetic_response_data(request)
+                    )
+                )
+            )
+        )
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client,
+        ):
+            if backtest:
+                return await client.post(
+                    "/api/v1/backtests",
+                    json={
+                        **LONDON_REQUEST,
+                        "location": location,
+                        "coverage_start": "2000-01-01",
+                        "coverage_end": "2000-12-31",
+                    },
+                )
+            return await client.get(
+                "/api/v1/weather/history",
+                params={
+                    **location,
+                    "start_date": "2000-10-08",
+                    "end_date": "2000-10-08",
+                },
+            )
+
+    response = asyncio.run(scenario())
+    assert response.status_code == 200, response.text
+    assert len(plans) == 1
+    provenance = response.json()["provenance"]
+    assert provenance["hourly_observation_count"] == plans[0].hour_count
+    if not backtest:
+        assert plans[0].hour_count == 23
+
+
+@pytest.mark.parametrize(
+    ("zone", "start", "message"),
+    [
+        ("Asia/Kolkata", "2024-02-29", "do not align"),
+        ("Australia/Lord_Howe", "2024-10-06", "do not align"),
+        ("Pacific/Apia", "2011-12-30", "was skipped"),
+        ("Antarctica/Casey", "2010-03-05", "contiguous UTC series"),
+    ],
+)
+def test_api_rejects_unsupported_temporal_plans_before_http(
+    zone: str, start: str, message: str
+) -> None:
+    def unexpected_request(request):
+        pytest.fail(f"Unexpected Open-Meteo request: {request.url}")
+
+    async def scenario():
+        app = create_app(
+            client_factory=lambda: httpx.AsyncClient(
+                transport=httpx.MockTransport(unexpected_request)
+            )
+        )
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client,
+        ):
+            return await client.get(
+                "/api/v1/weather/history",
+                params={
+                    "name": "Synthetic site",
+                    "latitude": 0,
+                    "longitude": 0,
+                    "timezone": zone,
+                    "start_date": start,
+                    "end_date": start,
+                },
+            )
+
+    response = asyncio.run(scenario())
+    assert response.status_code == 422, response.text
+    error = response.json()["error"]
+    assert error["code"] == "invalid_weather_period"
+    assert message in error["message"]

@@ -19,7 +19,7 @@ from weather_risk_lab.application.weather_history import (
 from .local_precipitation import (
     HOUR,
     aggregate_daily_precipitation,
-    civil_day_boundaries,
+    prepare_civil_days,
 )
 from .open_meteo_http import OpenMeteoHttp
 
@@ -56,9 +56,9 @@ class OpenMeteoWeatherProvider:
                 f"Unknown IANA timezone: {query.location.timezone!r}."
             ) from error
 
-        boundaries = civil_day_boundaries(query, timezone)
-        first_hour_end = boundaries[0] + HOUR
-        last_hour_end = boundaries[-1]
+        plan = await prepare_civil_days(query, timezone)
+        first_hour_end = plan.first_hour_end
+        last_hour_end = plan.last_hour_end
         first_utc_date = first_hour_end.date()
         if first_utc_date < FIRST_DATA_DATE:
             raise WeatherHistoryInputError(
@@ -100,7 +100,7 @@ class OpenMeteoWeatherProvider:
             sources.append(source)
 
         try:
-            observations = aggregate_daily_precipitation(query, boundaries, amounts)
+            observations = aggregate_daily_precipitation(query, plan, amounts)
         except (ValueError, OverflowError) as error:
             raise WeatherProviderError(
                 f"Cannot aggregate Open-Meteo data: {error}"

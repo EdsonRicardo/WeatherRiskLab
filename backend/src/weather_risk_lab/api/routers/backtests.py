@@ -13,7 +13,7 @@ from ..schemas.backtests import (
     BacktestResponse,
     BacktestWithWeatherHistoryResponse,
 )
-from ..validation import validate_weather_query
+from ..validation import prepare_weather_query, validate_weather_query
 
 router = APIRouter(prefix="/backtests", tags=["Backtests"])
 
@@ -30,7 +30,7 @@ async def create_backtest(
     params: Annotated[BacktestParams, Query()],
     provider: WeatherProvider,
 ) -> BacktestWithWeatherHistoryResponse | BacktestResponse:
-    validate_weather_query(
+    query = validate_weather_query(
         payload.location.to_domain(),
         payload.coverage_start,
         payload.coverage_end,
@@ -39,7 +39,8 @@ async def create_backtest(
     )
     policy = payload.to_domain()
     async with weather_operation(request):
-        run = await run_backtest_with_history(policy, provider)
+        query = await prepare_weather_query(query)
+        run = await run_backtest_with_history(policy, provider, query=query)
         if params.include_weather_history:
             return BacktestWithWeatherHistoryResponse.from_run(run)
         return BacktestResponse.from_run(run)

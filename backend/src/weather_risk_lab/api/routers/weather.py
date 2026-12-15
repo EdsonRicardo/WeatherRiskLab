@@ -7,7 +7,7 @@ from weather_risk_lab.domain.weather import Location, WeatherVariable
 from ..dependencies import WeatherProvider, reject_repeated_query, weather_operation
 from ..errors import responses_for
 from ..schemas.weather import WeatherHistoryParams, WeatherHistoryResponse
-from ..validation import validate_weather_query
+from ..validation import prepare_weather_query, validate_weather_query
 
 router = APIRouter(prefix="/weather", tags=["Weather"])
 
@@ -30,5 +30,6 @@ async def weather_history(
         WeatherVariable(params.variable),
     )
     async with weather_operation(request):
+        query = await prepare_weather_query(query)
         history = await provider.fetch_history(query)
         return WeatherHistoryResponse.from_history(history)

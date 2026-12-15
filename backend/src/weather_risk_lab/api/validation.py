@@ -1,11 +1,11 @@
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from weather_risk_lab.application.weather_history import WeatherHistoryQuery
 from weather_risk_lab.domain.weather import Location, WeatherVariable
 from weather_risk_lab.infrastructure.local_precipitation import (
-    HOUR,
-    civil_day_boundaries,
+    prepare_civil_days,
 )
 from weather_risk_lab.infrastructure.open_meteo import FIRST_DATA_DATE
 
@@ -55,11 +55,13 @@ def validate_weather_query(
         raise ApiError(
             422, "invalid_period", "End date must precede the current local date."
         )
-    # Reject unsupported civil boundaries before provider admission.
-    query = WeatherHistoryQuery(location, start, end, variable)
-    first_hour = civil_day_boundaries(query, timezone)[0] + HOUR
-    if first_hour.date() < FIRST_DATA_DATE:
+    return WeatherHistoryQuery(location, start, end, variable)
+
+
+async def prepare_weather_query(query: WeatherHistoryQuery) -> WeatherHistoryQuery:
+    plan = await prepare_civil_days(query, ZoneInfo(query.location.timezone))
+    if plan.first_hour_end.date() < FIRST_DATA_DATE:
         raise ApiError(
             422, "invalid_period", "Requested UTC hours precede the ERA5 archive."
         )
-    return query
+    return replace(query, civil_day_plan=plan)

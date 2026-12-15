@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
-import { describeError, runBacktest } from "../api/client";
-import type { BacktestResponse, PolicyRequest } from "../api/contracts";
+import { describeError, runBacktest, validationFeedback } from "../api/client";
+import type {
+  ApiErrorDetail,
+  BacktestResponse,
+  PolicyRequest,
+} from "../api/contracts";
 
 type CompletedRun = { policy: PolicyRequest; response: BacktestResponse };
 
@@ -12,6 +16,7 @@ export function useBacktest() {
   const [notice, setNotice] = useState<{
     message: string;
     severity: "info" | "error";
+    details?: readonly ApiErrorDetail[];
   } | null>(null);
 
   useEffect(
@@ -38,8 +43,10 @@ export function useBacktest() {
         },
         (error: unknown) => {
           if (request.current === active) {
+            const validation = validationFeedback(error);
             setNotice({
-              message: describeError(error, "backtest"),
+              message: validation?.message ?? describeError(error, "backtest"),
+              details: validation?.details,
               severity: "error",
             });
           }

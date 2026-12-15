@@ -1,6 +1,11 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { describeError, runBacktest, searchLocations } from "./client";
+import {
+  describeError,
+  runBacktest,
+  searchLocations,
+  validationFeedback,
+} from "./client";
 import { LONDON_REFERENCE_POLICY } from "./contracts";
 import { SYNTHETIC_BACKTEST } from "../dashboard/fixtures.test-data";
 
@@ -87,3 +92,92 @@ test.each([
     await cancelled;
   },
 );
+
+test("preserves recognized validation messages and structured details", async () => {
+  const message = "Local civil date 2011-12-30 was skipped.";
+  const details = [
+    {
+      field: "body.coverage_start",
+      code: "date",
+      message: "Select another date.",
+    },
+  ];
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        Response.json(
+          { error: { code: "invalid_weather_period", message, details } },
+          { status: 422 },
+        ),
+      ),
+  );
+  const error: unknown = await runBacktest(
+    LONDON_REFERENCE_POLICY,
+    new AbortController().signal,
+  ).catch((caught: unknown) => caught);
+  expect(validationFeedback(error)).toEqual({ message, details });
+  expect(describeError(error, "backtest")).toContain(message);
+});
+
+test.each([
+  [422, "unknown"],
+  [500, "validation_error"],
+  [502, "upstream_invalid_data"],
+  [502, "validation_error"],
+])("uses a safe fallback for HTTP %i with code %s", async (status, code) => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      Response.json(
+        {
+          error: {
+            code,
+            message: "Synthetic private stack trace",
+            details: [
+              {
+                field: "body",
+                code: "debug",
+                message: "Synthetic raw provider payload",
+              },
+            ],
+          },
+        },
+        { status },
+      ),
+    ),
+  );
+  const caught: unknown = await runBacktest(
+    LONDON_REFERENCE_POLICY,
+    new AbortController().signal,
+  ).catch((error: unknown) => error);
+  expect(validationFeedback(caught)).toBeNull();
+  expect(describeError(caught, "backtest")).not.toMatch(/private|raw provider/);
+});
+
+test("falls back safely for a malformed validation envelope", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      Response.json(
+        {
+          error: {
+            code: "invalid_weather_period",
+            message: {},
+            details: [null, { field: "body" }],
+          },
+        },
+        { status: 422 },
+      ),
+    ),
+  );
+  const error: unknown = await runBacktest(
+    LONDON_REFERENCE_POLICY,
+    new AbortController().signal,
+  ).catch((caught: unknown) => caught);
+  expect(validationFeedback(error)).toBeNull();
+  expect(describeError(error, "backtest")).toBe(
+    "The API rejected these parameters. Check the location and coverage period.",
+  );
+});

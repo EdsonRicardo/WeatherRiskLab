@@ -11,8 +11,9 @@ from weather_risk_lab.api.dependencies import (
 )
 from weather_risk_lab.api.main import create_app
 from weather_risk_lab.api.schemas.backtests import LONDON_REQUEST
-from weather_risk_lab.application import backtesting
+from weather_risk_lab.application import _worker, backtesting
 from weather_risk_lab.application.weather_history import WeatherProviderError
+from weather_risk_lab.infrastructure import local_precipitation
 
 WEATHER = "/api/v1/weather/history"
 BACKTESTS = "/api/v1/backtests"
@@ -143,32 +144,44 @@ def test_cancelled_backtest_holds_permit_until_cpu_worker_finishes(
 
 
 def test_weather_deadline_cancels_upstream_and_releases_capacity(
-    weather_provider,
+    weather_provider, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def scenario() -> None:
+        started = asyncio.Event()
         cancelled = asyncio.Event()
+        original_timeout = asyncio.timeout_at
+        scope = None
+
+        def record_deadline(deadline):
+            nonlocal scope
+            scope = original_timeout(deadline)
+            return scope
 
         class StalledProvider:
             async def fetch_history(self, query):
+                started.set()
                 try:
                     await asyncio.Future()
                 finally:
                     cancelled.set()
 
-        app = create_app(
-            limits=OperationLimits(
-                weather_capacity=1, weather_deadline=0, capacity_timeout=0
-            )
-        )
+        monkeypatch.setattr(asyncio, "timeout_at", record_deadline)
+        app = create_app(limits=OperationLimits(weather_capacity=1, capacity_timeout=0))
         app.dependency_overrides[get_weather_provider] = StalledProvider
         async with app.router.lifespan_context(app), client_for(app) as client:
-            result = await client.get(WEATHER, params=PARAMS)
+            task = asyncio.create_task(client.get(WEATHER, params=PARAMS))
+            try:
+                await asyncio.wait_for(started.wait(), 5)
+                assert scope is not None
+                scope.reschedule(asyncio.get_running_loop().time())
+                result = await task
+            finally:
+                if not task.done():
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
             assert result.status_code == 504
             assert result.json()["error"]["code"] == "operation_timeout"
             assert cancelled.is_set()
-            app.state.operation_limits = OperationLimits(
-                weather_capacity=1, capacity_timeout=0
-            )
             app.dependency_overrides[get_weather_provider] = lambda: weather_provider
             assert (await client.get(WEATHER, params=PARAMS)).status_code == 200
 
@@ -215,7 +228,7 @@ def test_timed_out_backtest_retains_permit_during_worker_cleanup(
                 worker_finished.set()
 
         monkeypatch.setattr(dependencies.asyncio, "timeout_at", instrumented_timeout)
-        monkeypatch.setattr(backtesting.asyncio, "shield", instrumented_shield)
+        monkeypatch.setattr(_worker.asyncio, "shield", instrumented_shield)
         monkeypatch.setattr(backtesting, "backtest_weather_history", blocking_backtest)
         app = create_app(limits=OperationLimits(weather_capacity=1, capacity_timeout=0))
         app.dependency_overrides[get_weather_provider] = lambda: weather_provider
@@ -337,5 +350,69 @@ def test_cors_and_openapi_contracts() -> None:
             assert {
                 option["type"] for option in metrics["empirical_return_period"]["anyOf"]
             } == {"string", "null"}
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("cancel_by_deadline", [False, True])
+def test_planning_runs_off_loop_and_holds_capacity_until_worker_exits(
+    weather_provider, monkeypatch: pytest.MonkeyPatch, cancel_by_deadline: bool
+) -> None:
+    async def scenario() -> None:
+        started = asyncio.Event()
+        cancellation_seen = asyncio.Event()
+        release = Event()
+        loop = asyncio.get_running_loop()
+        original_plan = local_precipitation.plan_civil_days
+        original_timeout = asyncio.timeout_at
+        original_shield = asyncio.shield
+        scope = None
+
+        def delayed_plan(query, timezone):
+            loop.call_soon_threadsafe(started.set)
+            assert release.wait(5)
+            return original_plan(query, timezone)
+
+        def record_deadline(deadline):
+            nonlocal scope
+            scope = original_timeout(deadline)
+            return scope
+
+        async def record_cancellation(worker):
+            try:
+                return await original_shield(worker)
+            except asyncio.CancelledError:
+                cancellation_seen.set()
+                raise
+
+        monkeypatch.setattr(local_precipitation, "plan_civil_days", delayed_plan)
+        monkeypatch.setattr(asyncio, "timeout_at", record_deadline)
+        monkeypatch.setattr(asyncio, "shield", record_cancellation)
+        app = create_app(limits=OperationLimits(weather_capacity=1, capacity_timeout=0))
+        app.dependency_overrides[get_weather_provider] = lambda: weather_provider
+        async with app.router.lifespan_context(app), client_for(app) as client:
+            task = asyncio.create_task(client.get(WEATHER, params=PARAMS))
+            try:
+                await asyncio.wait_for(started.wait(), 5)
+                assert (await client.get(HEALTH)).json() == {"status": "ok"}
+                if cancel_by_deadline:
+                    assert scope is not None
+                    scope.reschedule(loop.time())
+                else:
+                    task.cancel()
+                await asyncio.wait_for(cancellation_seen.wait(), 5)
+                assert not task.done()
+                assert (await client.get(WEATHER, params=PARAMS)).status_code == 503
+                assert weather_provider.queries == []
+            finally:
+                release.set()
+                (outcome,) = await asyncio.gather(task, return_exceptions=True)
+            if cancel_by_deadline:
+                assert outcome.status_code == 504
+                assert outcome.json()["error"]["code"] == "operation_timeout"
+            else:
+                assert isinstance(outcome, asyncio.CancelledError)
+            assert weather_provider.queries == []
+            assert (await client.get(WEATHER, params=PARAMS)).status_code == 200
 
     asyncio.run(scenario())

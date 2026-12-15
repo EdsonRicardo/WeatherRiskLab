@@ -1,6 +1,4 @@
-import asyncio
 from dataclasses import dataclass
-from functools import partial
 
 from weather_risk_lab.domain.backtest import (
     BacktestResult,
@@ -9,6 +7,7 @@ from weather_risk_lab.domain.backtest import (
 )
 from weather_risk_lab.domain.policy import InsurancePolicy
 
+from ._worker import run_sync
 from .weather_history import WeatherDataProvider, WeatherHistory, WeatherHistoryQuery
 
 
@@ -36,27 +35,17 @@ async def run_backtest(
 
 
 async def run_backtest_with_history(
-    policy: InsurancePolicy, provider: WeatherDataProvider
+    policy: InsurancePolicy,
+    provider: WeatherDataProvider,
+    *,
+    query: WeatherHistoryQuery | None = None,
 ) -> BacktestRun:
     validate_backtest_period(policy)
-    history = await provider.fetch_history(_policy_query(policy))
-    worker = asyncio.get_running_loop().run_in_executor(
-        None, partial(backtest_weather_history, policy, history)
-    )
-    try:
-        result = await asyncio.shield(worker)
-    except asyncio.CancelledError:
-        # The caller retains its admission permit until synchronous work has finished.
-        while not worker.done():
-            try:
-                await asyncio.shield(worker)
-            except asyncio.CancelledError:
-                continue
-            except Exception:
-                break
-        if not worker.cancelled():
-            worker.exception()
-        raise
+    policy_query = _policy_query(policy)
+    if query is not None and query != policy_query:
+        raise ValueError("Weather history query must match the policy.")
+    history = await provider.fetch_history(query if query is not None else policy_query)
+    result = await run_sync(backtest_weather_history, policy, history)
     return BacktestRun(policy, result, history)
 
 

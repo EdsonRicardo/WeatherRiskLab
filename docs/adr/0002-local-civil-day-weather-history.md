@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted for Sprint 2.
+Accepted for Sprint 2. [ADR 0006](0006-historical-civil-day-transitions.md) revises the civil-day boundary decision and preserves the UTC retrieval and precipitation semantics described here.
 
 ## Context
 

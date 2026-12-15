@@ -344,3 +344,43 @@ test("probability uses the backend percentage while the doughnut counts observed
     ]),
   );
 });
+
+test("renders the backend validation message and field details as plain text", async () => {
+  const message =
+    "Local civil date 2011-12-30 was skipped. <strong>Choose another period.</strong>";
+  fetchMock.mockResolvedValue(
+    Response.json(
+      {
+        error: {
+          code: "invalid_weather_period",
+          message,
+          details: [
+            {
+              field: "body.coverage_start",
+              code: "date",
+              message: "Select another start date.",
+            },
+            {
+              field: "body.coverage_end",
+              code: "date",
+              message: "Select another end date.",
+            },
+          ],
+        },
+      },
+      { status: 422 },
+    ),
+  );
+  await mount();
+  await click("Load London preset");
+  await click("Run backtest");
+  const alert = host.querySelector('[role="alert"]');
+  expect(alert?.textContent).toContain(message);
+  expect(alert?.querySelector("strong")).toBeNull();
+  expect(
+    [...alert!.querySelectorAll("li")].map((item) => item.textContent),
+  ).toEqual([
+    "body.coverage_start: Select another start date.",
+    "body.coverage_end: Select another end date.",
+  ]);
+});

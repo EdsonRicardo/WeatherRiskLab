@@ -2,7 +2,7 @@
 
 ## Product
 
-- Retrieve hourly ERA5 precipitation from the Open-Meteo Historical Weather API and aggregate it into complete local civil days. Preserve the requested location and record the source and aggregation metadata. Reject incomplete or inconsistent series.
+- Retrieve hourly ERA5 precipitation from the Open-Meteo Historical Weather API and aggregate it into complete local civil days. Preserve the requested location and record the source and aggregation metadata. Support hour-aligned historical DST transitions that skip or repeat midnight. Reject incomplete or inconsistent series, fractional-hour configurations, skipped dates, and non-contiguous civil-day sequences.
 - Configure an Excess Rainfall Insurance policy and calculate its daily trigger outcome, gross payout, and payable amount from a valid observation and caller-supplied annual coverage state.
 - Backtest the policy for complete calendar years using the [business rules](BUSINESS_RULES.md). Support preloaded observations and history retrieved through the weather provider port.
 - Report annual observed days, triggered days, positive payment days, gross and actual payouts, and whether coverage was exhausted.
