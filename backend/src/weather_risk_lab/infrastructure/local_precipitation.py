@@ -4,7 +4,10 @@ from itertools import pairwise
 from math import fsum
 from zoneinfo import ZoneInfo
 
-from weather_risk_lab.application.weather_history import WeatherHistoryQuery
+from weather_risk_lab.application.weather_history import (
+    WeatherHistoryInputError,
+    WeatherHistoryQuery,
+)
 from weather_risk_lab.domain.weather import WeatherObservation
 
 HOUR = timedelta(hours=1)
@@ -30,15 +33,23 @@ def civil_day_boundaries(
                 if utc.astimezone(timezone).replace(tzinfo=None) == local
             }
         except OverflowError as error:
-            raise ValueError("Coverage dates exceed the supported calendar.") from error
+            raise WeatherHistoryInputError(
+                "Coverage dates exceed the supported calendar."
+            ) from error
 
         if len(valid) != 1:
-            raise ValueError(f"Local midnight on {day} is ambiguous or nonexistent.")
+            raise WeatherHistoryInputError(
+                f"Local midnight on {day} is ambiguous or nonexistent."
+            )
         boundary = valid.pop()
         if boundary.minute or boundary.second or boundary.microsecond:
-            raise ValueError(f"Local midnight on {day} does not align with a UTC hour.")
+            raise WeatherHistoryInputError(
+                f"Local midnight on {day} does not align with a UTC hour."
+            )
         if boundaries and boundary <= boundaries[-1]:
-            raise ValueError(f"Local civil day before {day} has no positive duration.")
+            raise WeatherHistoryInputError(
+                f"Local civil day before {day} has no positive duration."
+            )
         boundaries.append(boundary)
     return tuple(boundaries)
 

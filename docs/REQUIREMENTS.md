@@ -8,7 +8,9 @@
 - Report annual observed days, triggered days, positive payment days, gross and actual payouts, and whether coverage was exhausted.
 - Report historical totals, expected annual loss, burn rate, annual trigger probability, maximum annual payout, coverage exhaustion count and frequency, and empirical return period.
 - Reject incomplete or inconsistent daily series. Label synthetic data wherever it is used.
-- Expose the calculations through a REST API and an English-language web interface as scheduled in the [roadmap](ROADMAP.md).
+- Expose process health, location search, daily weather history, and historical backtests through the versioned REST API. Include weather provenance in weather-backed responses.
+- Enforce the [REST API contract](REST_API.md), including input limits, GBP v1 amounts, decimal-string output, and stable error codes.
+- Expose results through an English-language web interface as scheduled in the [roadmap](ROADMAP.md).
 
 ## Engineering
 

@@ -8,6 +8,7 @@ import pytest
 from weather_risk_lab.application.backtesting import (
     backtest_weather_history,
     run_backtest,
+    run_backtest_with_history,
 )
 from weather_risk_lab.application.weather_history import (
     WeatherHistory,
@@ -144,3 +145,16 @@ def test_provider_failure_propagates(policy: InsurancePolicy) -> None:
 
     assert raised.value is failure
     assert len(provider.queries) == 1
+
+
+def test_backtest_run_retains_exact_history_and_effective_policy(
+    policy: InsurancePolicy, synthetic_history: WeatherHistory
+) -> None:
+    provider = FakeWeatherProvider(synthetic_history)
+
+    run = asyncio.run(run_backtest_with_history(policy, provider))
+
+    assert provider.queries == [synthetic_history.query]
+    assert run.policy is policy
+    assert run.history is synthetic_history
+    assert run.result == backtest(policy, synthetic_history.observations)

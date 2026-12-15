@@ -8,6 +8,8 @@ from weather_risk_lab.domain.weather import (
     WeatherVariable,
 )
 
+from .provider_errors import ProviderError
+
 
 @dataclass(frozen=True)
 class WeatherHistoryQuery:
@@ -59,17 +61,12 @@ class WeatherHistory:
     timezone_database_version: str | None
 
 
-class WeatherProviderError(RuntimeError):
-    def __init__(
-        self,
-        message: str,
-        *,
-        status_code: int | None = None,
-        retry_after: str | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.status_code = status_code
-        self.retry_after = retry_after
+class WeatherProviderError(ProviderError):
+    pass
+
+
+class WeatherHistoryInputError(ValueError):
+    pass
 
 
 class WeatherDataProvider(Protocol):

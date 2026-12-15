@@ -6,7 +6,7 @@
 | 1 | Domain model and deterministic daily payout calculation with explicit calendar-year coverage state. |
 | 2 | Open-Meteo ERA5 integration, UTC hourly precipitation validation, and local civil-day aggregation. |
 | 3 | Backtesting Engine. |
-| 4 | REST API. |
+| 4 | [REST API](REST_API.md) for health, location search, weather history, and backtesting. |
 | 5 | Risk Analytics Dashboard. |
 | 6 | End-to-end integration. |
 | 7 | Persistence and caching. |

@@ -28,6 +28,14 @@ Press Ctrl+C to stop the services. To run them separately, use `scripts/start-ba
 | Health endpoint | http://127.0.0.1:8000/api/v1/health |
 | API documentation | http://127.0.0.1:8000/docs |
 
+The v1 REST API exposes process health, location search, weather history, and backtesting. See the [REST API guide](docs/REST_API.md) for contracts, examples, and limits.
+
+Run the optional API smoke test in a second PowerShell terminal while the backend is running. It submits the London reference backtest once.
+
+```powershell
+& .\.venv\Scripts\python.exe .\scripts\smoke_api.py
+```
+
 ## Checks
 
 ```powershell

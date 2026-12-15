@@ -45,6 +45,6 @@ The backtest reports total observations, triggered days, positive payment days, 
 - Annual coverage exhaustion frequency is the number of years with exhausted coverage divided by the number of analyzed years.
 - Empirical return period is the number of analyzed years divided by the number of years with a trigger. Its unit is years. Its value is `None` when no year triggered.
 
-Historical monetary totals are exact `Money` amounts. Expected annual loss is a `Decimal` in the policy currency and may include fractional minor currency units. Each derived division is computed from exact totals and counts at 34 significant digits with `ROUND_HALF_EVEN`. Dimensionless ratios are fractions. A burn rate of `0.40` represents 40%.
+Historical monetary totals are exact `Money` amounts. The v1 HTTP contract accepts GBP policies and transports monetary and statistical decimal values as strings. See the [REST API guide](REST_API.md) for transport limits and output units. Expected annual loss is a `Decimal` in the policy currency and may include fractional minor currency units. Each derived division is computed from exact totals and counts at 34 significant digits with `ROUND_HALF_EVEN`. Dimensionless ratios are fractions. A burn rate of `0.40` represents 40%.
 
 An empty period produces a validation error. These metrics are empirical estimates for the years analyzed. Guarantees of future losses and commercial premium calculations are outside their interpretation.

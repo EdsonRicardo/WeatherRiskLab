@@ -2,7 +2,6 @@ import asyncio
 import zoneinfo
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, time, timedelta
-from email.utils import parsedate_to_datetime
 from importlib.util import find_spec
 from math import isfinite
 from pathlib import Path
@@ -11,6 +10,7 @@ import httpx
 
 from weather_risk_lab.application.weather_history import (
     WeatherHistory,
+    WeatherHistoryInputError,
     WeatherHistoryQuery,
     WeatherProviderError,
     WeatherSource,
@@ -21,6 +21,7 @@ from .local_precipitation import (
     aggregate_daily_precipitation,
     civil_day_boundaries,
 )
+from .open_meteo_http import OpenMeteoHttp
 
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 MODEL = "era5"
@@ -41,18 +42,17 @@ class OpenMeteoWeatherProvider:
         *,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
-        self._client = client
-        self._sleep = sleep
+        self._http = OpenMeteoHttp(client, TIMEOUT, sleep=sleep)
 
     async def fetch_history(self, query: WeatherHistoryQuery) -> WeatherHistory:
         try:
             timezone = zoneinfo.ZoneInfo(query.location.timezone)
         except (zoneinfo.ZoneInfoNotFoundError, ValueError) as error:
             if not zoneinfo.TZPATH and find_spec("tzdata") is None:
-                raise ValueError(
+                raise RuntimeError(
                     "Install the project dependencies to provide IANA timezone data."
                 ) from error
-            raise ValueError(
+            raise WeatherHistoryInputError(
                 f"Unknown IANA timezone: {query.location.timezone!r}."
             ) from error
 
@@ -61,7 +61,7 @@ class OpenMeteoWeatherProvider:
         last_hour_end = boundaries[-1]
         first_utc_date = first_hour_end.date()
         if first_utc_date < FIRST_DATA_DATE:
-            raise ValueError(
+            raise WeatherHistoryInputError(
                 "ERA5 archive requests must begin on or after 1940-01-01 UTC."
             )
         utc_day_count = (last_hour_end.date() - first_utc_date).days + 1
@@ -84,7 +84,7 @@ class OpenMeteoWeatherProvider:
                 "timezone": REQUEST_TIMEZONE,
                 "timeformat": TIME_FORMAT,
             }
-            response = await self._request(params)
+            response = await self._http.get(ARCHIVE_URL, params, WeatherProviderError)
             payload = _read_payload(response)
             source = _read_source(payload, start_date, end_date, query.variable.unit)
             if sources and _grid_metadata(source) != _grid_metadata(sources[0]):
@@ -113,71 +113,6 @@ class OpenMeteoWeatherProvider:
             hourly_observation_count=len(amounts),
             timezone_database_version=_timezone_database_version(timezone),
         )
-
-    async def _request(self, params: dict[str, float | str]) -> httpx.Response:
-        for attempt in range(2):
-            try:
-                response = await self._client.get(
-                    ARCHIVE_URL, params=params, timeout=TIMEOUT, follow_redirects=False
-                )
-            except (httpx.ConnectError, httpx.TimeoutException) as error:
-                if attempt == 0:
-                    await self._sleep(1)
-                    continue
-                raise WeatherProviderError(
-                    f"Open-Meteo request failed ({type(error).__name__}): {error}"
-                ) from error
-            except httpx.RequestError as error:
-                raise WeatherProviderError(
-                    f"Open-Meteo request failed ({type(error).__name__}): {error}"
-                ) from error
-
-            if response.is_success:
-                return response
-            delay = _retry_delay(response) if attempt == 0 else None
-            if delay is not None:
-                await self._sleep(delay)
-                continue
-            raise _http_error(response)
-
-        raise AssertionError("Each final request attempt must return or raise.")
-
-
-def _retry_delay(response: httpx.Response) -> float | None:
-    if response.status_code == 500:
-        return 1
-    if response.status_code != 503:
-        return None
-
-    header = response.headers.get("Retry-After", "").strip()
-    if header.isascii() and header.isdecimal():
-        # Avoid converting unbounded header values into integers.
-        seconds = header.lstrip("0") or "0"
-        return float(seconds) if seconds in {"0", "1", "2"} else None
-    if header:
-        try:
-            retry_at = parsedate_to_datetime(header)
-            if retry_at.tzinfo is not None:
-                delay = max(0, (retry_at - datetime.now(UTC)).total_seconds())
-                return delay if delay <= 2 else None
-        except (TypeError, ValueError, OverflowError):
-            pass
-    return 1
-
-
-def _http_error(response: httpx.Response) -> WeatherProviderError:
-    reason = ""
-    try:
-        payload = response.json()
-        if isinstance(payload, dict) and isinstance(payload.get("reason"), str):
-            reason = f" ({payload['reason']})"
-    except ValueError:
-        pass
-    return WeatherProviderError(
-        f"Open-Meteo returned HTTP {response.status_code}{reason}.",
-        status_code=response.status_code,
-        retry_after=response.headers.get("Retry-After"),
-    )
 
 
 def _read_payload(response: httpx.Response) -> dict[str, object]:
